@@ -1,0 +1,23 @@
+{
+  "name": "copro-ag",
+  "version": "1.0.0",
+  "description": "Mini-projet Blockchain : AG de copropriété (ERC-20 tantièmes + Whitelist)",
+  "scripts": {
+    "compile": "truffle compile",
+    "test": "truffle test",
+    "migrate": "truffle migrate --reset",
+    "migrate:sepolia": "truffle migrate --network sepolia --reset",
+    "dev": "lite-server"
+  },
+  "license": "GPL-3.0",
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.0.2",
+    "ethers": "^6.17.0"
+  },
+  "devDependencies": {
+    "@truffle/hdwallet-provider": "^2.0.16",
+    "ganache": "^7.9.1",
+    "lite-server": "^2.6.1",
+    "truffle": "^5.11.5"
+  }
+}

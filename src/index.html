@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AG de copropriété – vote on-chain</title>
+    <link href="css/bootstrap.min.css" rel="stylesheet">
+    <style>
+      body { padding-bottom: 40px; }
+      .badge-role { margin-right: 4px; }
+      .bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; display: flex; min-width: 120px; }
+      .bar span { display: block; height: 100%; }
+      .b-pour { background: #5cb85c; } .b-contre { background: #d9534f; } .b-abs { background: #999; }
+      td.num { text-align: right; font-variant-numeric: tabular-nums; }
+      #log { font-size: 12px; max-height: 140px; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Assemblée générale de copropriété</h1>
+      <p class="text-muted" id="coproInfo">Connexion en attente…</p>
+      <hr/>
+
+      <div id="connect" class="text-center">
+        <p>Connectez votre portefeuille (MetaMask) sur le réseau du contrat.</p>
+        <button class="btn btn-primary btn-lg" id="btnConnect">Connecter le wallet</button>
+      </div>
+      <div id="error" class="alert alert-danger" style="display:none"></div>
+
+      <div id="app" style="display:none">
+        <div class="row">
+          <div class="col-sm-8">
+            <p><strong>Compte :</strong> <code id="account"></code></p>
+            <p id="roles"></p>
+          </div>
+          <div class="col-sm-4 text-right">
+            <p><strong>Solde de tantièmes :</strong> <span id="balance">0</span> / <span id="totalSupply">0</span></p>
+            <p class="text-muted">Quote-part inscrite : <span id="myTantiemes">0</span></p>
+          </div>
+        </div>
+
+        <h3>Résolutions</h3>
+        <table class="table table-striped">
+          <thead>
+            <tr><th>#</th><th>Intitulé</th><th>État</th><th class="num">Pour</th><th class="num">Contre</th><th class="num">Abst.</th><th></th><th>Actions</th></tr>
+          </thead>
+          <tbody id="resolutions"><tr><td colspan="8" class="text-muted">Aucune résolution.</td></tr></tbody>
+        </table>
+
+        <div id="syndicPanel" style="display:none">
+          <hr/>
+          <h3>Espace syndic</h3>
+          <div class="row">
+            <div class="col-md-4">
+              <h4>Nouvelle résolution</h4>
+              <form id="formResolution">
+                <div class="form-group"><input class="form-control" id="resTitle" placeholder="Ex : Ravalement de la façade" required></div>
+                <button class="btn btn-primary" type="submit">Créer</button>
+              </form>
+            </div>
+            <div class="col-md-4">
+              <h4>Copropriétaire</h4>
+              <form id="formOwner">
+                <div class="form-group"><input class="form-control" id="ownerAddr" placeholder="0x… adresse" required></div>
+                <div class="form-group"><input class="form-control" id="ownerTant" type="number" min="1" placeholder="Tantièmes" required></div>
+                <button class="btn btn-primary" type="submit">Inscrire + distribuer</button>
+              </form>
+              <form id="formRemove" style="margin-top:8px">
+                <div class="input-group">
+                  <input class="form-control" id="removeAddr" placeholder="0x… à retirer" required>
+                  <span class="input-group-btn"><button class="btn btn-default" type="submit">Retirer</button></span>
+                </div>
+              </form>
+            </div>
+            <div class="col-md-4">
+              <h4>Passage de relais</h4>
+              <form id="formOwnership">
+                <div class="form-group"><input class="form-control" id="newSyndic" placeholder="0x… nouveau syndic" required></div>
+                <button class="btn btn-warning" type="submit">Transférer la propriété</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <hr/>
+        <h4>Journal</h4>
+        <pre id="log"></pre>
+      </div>
+    </div>
+
+    <script src="js/ethers.umd.min.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
