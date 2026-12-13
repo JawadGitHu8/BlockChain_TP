@@ -53,6 +53,10 @@ EnCours ──closeResolution──▶ Approuvée | Rejetée ──(tous les jet
 
 Prérequis : Node 18+, Ganache (GUI sur le port 7545 comme dans le TP, ou `npx ganache -p 7545 -a 40`).
 
+**Le plus simple sur Mac :** double-cliquer sur `lancer-demo.command`. Il installe les dépendances, lance Ganache, les tests, le déploiement, inscrit 4 copropriétaires de démo (`scripts/demo-setup.js`), affiche les clés à importer dans le portefeuille et ouvre l'interface.
+
+À la main :
+
 ```bash
 npm install
 npx truffle test          # 39 tests ; avec -a 40 le test de gas mesure 30 votants
@@ -62,7 +66,8 @@ npm run dev               # dApp sur http://localhost:3000 (lite-server)
 
 La migration déploie dans l'ordre registre → token → moteur de vote, puis relie le moteur au token (`setVotingEngine`, pour les dépôts) et au registre (`setVotingEngine`, pour figer la liste pendant un vote). `accounts[0]` est le syndic. Les copropriétaires s'inscrivent ensuite depuis l'espace syndic de l'interface (inscription + distribution).
 
-### Démo (MetaMask sur Ganache)
+### Démo (MetaMask ou Trust Wallet sur Ganache)
+Au clic sur « Connecter le wallet », l'interface propose d'ajouter et de sélectionner le réseau « Ganache (local) » (Chain ID 1337). Elle décode aussi les refus du contrat quand le portefeuille ne les transmet pas (Trust Wallet), et vérifie les adresses saisies.
 1. Importer dans MetaMask la clé du compte 0 (syndic) et des comptes 1 à 4 (copropriétaires), réseau `http://127.0.0.1:7545`.
 2. Syndic : inscrire les comptes 1 à 4 (par exemple 300, 250, 250, 200 tantièmes) **avant** d'ouvrir une résolution.
 3. Syndic : créer une résolution. Copropriétaires : voter (approve + vote enchaînés par l'interface).

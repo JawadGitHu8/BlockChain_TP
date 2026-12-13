@@ -37,10 +37,28 @@ const App = {
   },
   clearError() { App.$("error").style.display = "none"; },
 
+  // Bascule MetaMask sur Ganache local (Chain ID 1337) ; propose d'ajouter le réseau s'il est inconnu.
+  async useLocalChain() {
+    const chainId = "0x539"; // 1337 en hexadécimal
+    if ((await window.ethereum.request({ method: "eth_chainId" })) === chainId) return;
+    try {
+      await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
+    } catch (e) {
+      const unknown = e.code === 4902 || (e.data && e.data.originalError && e.data.originalError.code === 4902);
+      if (!unknown) throw e;
+      await window.ethereum.request({
+        method: "wallet_addEthereumChain",
+        params: [{ chainId, chainName: "Ganache (local)", rpcUrls: ["http://127.0.0.1:7545"],
+                   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 } }],
+      });
+    }
+  },
+
   async connect() {
     try {
       App.clearError();
       if (!window.ethereum) throw new Error("Aucun wallet détecté : installez MetaMask.");
+      await App.useLocalChain();
       App.provider = new ethers.BrowserProvider(window.ethereum);
       await App.provider.send("eth_requestAccounts", []);
       App.signer = await App.provider.getSigner();
@@ -64,8 +82,17 @@ const App = {
 
   async load(name, netId) {
     const art = await (await fetch(name + ".json")).json();
-    const net = art.networks && art.networks[netId];
+    let net = art.networks && art.networks[netId];
+    // Ganache annonce un numéro de réseau aléatoire (net_version), alors que certains portefeuilles
+    // (Trust Wallet…) répondent 1337. Sur le réseau local, on prend le dernier déploiement Truffle.
+    const chainId = await window.ethereum.request({ method: "eth_chainId" });
+    if (!net && chainId === "0x539" && art.networks) {
+      const ids = Object.keys(art.networks);
+      if (ids.length) net = art.networks[ids[ids.length - 1]];
+    }
     if (!net) throw new Error(`${name} n'est pas déployé sur le réseau ${netId} (lancez « truffle migrate »).`);
+    const code = await App.provider.getCode(net.address);
+    if (code === "0x") throw new Error(`${name} introuvable à ${net.address} : relancez « truffle migrate ».`);
     return new ethers.Contract(net.address, art.abi, App.signer);
   },
 
@@ -113,6 +140,38 @@ const App = {
     if (rows.length) App.$("resolutions").innerHTML = rows.join("");
   },
 
+  // Lit une adresse saisie : retire espaces et caractères invisibles, accepte toute casse,
+  // et refuse clairement ce qui n'est pas une adresse (sinon ethers tente une résolution ENS).
+  addr(id) {
+    const raw = App.$(id).value.replace(/[\s\u200B-\u200D\uFEFF]/g, "");
+    if (!/^0x[0-9a-fA-F]{40}$/.test(raw)) {
+      App.showError(new Error("Adresse invalide : elle doit commencer par 0x suivi de 40 caractères (0-9, a-f)."));
+      return null;
+    }
+    App.clearError();
+    return ethers.getAddress(raw.toLowerCase());
+  },
+
+  // Certains portefeuilles (Trust Wallet…) ne renvoient pas le motif d'un refus (« missing revert data »).
+  // On rejoue alors l'appel en lecture directement sur Ganache pour décoder l'erreur du contrat.
+  async explain(e) {
+    if (e && e.revert && e.revert.name) return e;
+    const t = e && e.transaction;
+    if (!t || !t.to || !t.data) return e;
+    try {
+      const rpc = new ethers.JsonRpcProvider("http://127.0.0.1:7545");
+      await rpc.call({ to: t.to, data: t.data, from: App.account });
+    } catch (e2) {
+      const data = e2 && (e2.data || (e2.info && e2.info.error && e2.info.error.data));
+      if (typeof data === "string" && data.length >= 10) {
+        for (const c of [App.voting, App.registry, App.token]) {
+          try { const d = c.interface.parseError(data); if (d) return { revert: { name: d.name } }; } catch (_) {}
+        }
+      }
+    }
+    return e;
+  },
+
   // Exécute une transaction avec gestion d'état (évite le rafraîchissement concurrent).
   // Renvoie true si elle a réussi, pour n'enchaîner l'étape suivante qu'en cas de succès.
   async tx(label, fn) {
@@ -123,7 +182,7 @@ const App = {
       await t.wait();
       App.log(label + " ✔ (" + t.hash.slice(0, 10) + "…)");
       return true;
-    } catch (e) { App.showError(e); return false; }
+    } catch (e) { App.showError(await App.explain(e)); return false; }
     finally { App.busy = false; await App.render().catch(console.warn); }
   },
 
@@ -156,17 +215,17 @@ App.$("formResolution").addEventListener("submit", (e) => {
   App.tx("création résolution", () => App.voting.createResolution(t)).then(() => (App.$("resTitle").value = ""));
 });
 App.$("formOwner").addEventListener("submit", async (e) => {
-  e.preventDefault(); const a = App.$("ownerAddr").value.trim(), t = App.$("ownerTant").value;
+  e.preventDefault(); const a = App.addr("ownerAddr"), t = App.$("ownerTant").value; if (!a) return;
   if (!(await App.tx("inscription " + a.slice(0, 8), () => App.registry.addCoproprietaire(a, t)))) return;
   await App.tx("distribution des jetons", () => App.token.distribute([a]));
   App.$("ownerAddr").value = ""; App.$("ownerTant").value = "";
 });
 App.$("formRemove").addEventListener("submit", async (e) => {
-  e.preventDefault(); const a = App.$("removeAddr").value.trim();
+  e.preventDefault(); const a = App.addr("removeAddr"); if (!a) return;
   if (!(await App.tx("retrait " + a.slice(0, 8), () => App.registry.removeCoproprietaire(a)))) return;
   await App.tx("destruction du solde", () => App.token.burnRemoved(a));
 });
 App.$("formOwnership").addEventListener("submit", (e) => {
-  e.preventDefault(); const a = App.$("newSyndic").value.trim();
+  e.preventDefault(); const a = App.addr("newSyndic"); if (!a) return;
   if (confirm("Transférer la propriété et le rôle de syndic à " + a + " ?")) App.tx("passage de relais", () => App.registry.transferOwnership(a));
 });
